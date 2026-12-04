@@ -1,0 +1,207 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f7f4ef">
+<title>My Wardrobe | Abbi's Style Studio</title>
+<style>
+* { box-sizing:border-box; }
+body {
+ margin:0; padding:22px;
+ background:#f7f4ef; color:#292722;
+ font-family:-apple-system,BlinkMacSystemFont,sans-serif;
+}
+header { padding:15px 0 22px; }
+.brand { font:italic 28px Georgia,serif; }
+small { color:#89847c; letter-spacing:2px; }
+h2 { font:normal 25px Georgia,serif; }
+button {
+ border:0; border-radius:12px; padding:13px 18px;
+ background:#39372f; color:white; font-size:15px;
+}
+input,select {
+ width:100%; padding:13px; margin:7px 0 14px;
+ border:1px solid #ddd5ca; border-radius:10px;
+ background:#fffefa; font-size:16px;
+}
+.panel {
+ background:#fffefa; padding:19px;
+ border-radius:16px; margin:18px 0;
+}
+.grid {
+ display:grid; grid-template-columns:1fr 1fr; gap:12px;
+}
+.item {
+ background:#fffefa; border-radius:14px;
+ overflow:hidden; border:1px solid #eee9e1;
+}
+.item img {
+ width:100%; aspect-ratio:1/1;
+ object-fit:cover; display:block;
+}
+.info { padding:11px; }
+.info strong { font-size:14px; }
+.info p { font-size:12px; color:#89847c; }
+.delete {
+ background:#eee9e1; color:#514b43;
+ padding:8px 11px; font-size:12px;
+}
+.back { background:transparent; color:#514b43; padding-left:0; }
+</style>
+</head>
+<body>
+<header>
+ <div class="brand">Abbi's Style Studio</div>
+ <small>YOUR PERSONAL WARDROBE</small>
+</header>
+
+<button class="back" onclick="location.href='index.html'">← Home</button>
+<h2>My Wardrobe ♡</h2>
+<p style="color:#89847c">Your clothes, your collection, your style.</p>
+
+<div class="panel">
+ <h2>Add a new piece</h2>
+ <label>Photograph or choose a photo</label>
+ <input id="photo" type="file" accept="image/*" capture="environment">
+ <label>Item name</label>
+ <input id="name" placeholder="e.g. Beige linen shirt">
+ <label>Category</label>
+ <select id="category">
+  <option>Tops</option>
+  <option>Trousers</option>
+  <option>Jeans</option>
+  <option>Skirts</option>
+  <option>Dresses</option>
+  <option>Jackets & Coats</option>
+  <option>Shoes</option>
+  <option>Bags</option>
+  <option>Accessories</option>
+ </select>
+ <label>Colour</label>
+ <input id="colour" placeholder="e.g. Cream">
+ <button onclick="addItem()">+ Add to my wardrobe</button>
+ <p id="message" style="color:#89847c;font-size:13px"></p>
+</div>
+
+<h2>My collection</h2>
+<div id="count" style="color:#89847c;margin-bottom:15px">Loading...</div>
+<div class="grid" id="wardrobe"></div>
+
+<script>
+let db;
+
+const request = indexedDB.open("AbbisStyleStudio", 1);
+
+request.onupgradeneeded = event => {
+ db = event.target.result;
+ db.createObjectStore("clothes", {
+  keyPath:"id", autoIncrement:true
+ });
+};
+
+request.onsuccess = event => {
+ db = event.target.result;
+ showItems();
+};
+
+request.onerror = () => {
+ document.getElementById("message").textContent =
+ "Storage could not be opened. Please try again.";
+};
+
+function addItem() {
+ const file = document.getElementById("photo").files[0];
+ const name = document.getElementById("name").value.trim();
+ const colour = document.getElementById("colour").value.trim();
+ const category = document.getElementById("category").value;
+ const message = document.getElementById("message");
+
+ if (!db) {
+  message.textContent = "Please wait for storage to load.";
+  return;
+ }
+ if (!file || !name) {
+  message.textContent = "Please choose a photo and enter an item name.";
+  return;
+ }
+ if (!file.type.startsWith("image/")) {
+  message.textContent = "Please choose an image.";
+  return;
+ }
+ if (file.size > 12 * 1024 * 1024) {
+  message.textContent = "Please choose a photo smaller than 12 MB.";
+  return;
+ }
+
+ const transaction = db.transaction("clothes","readwrite");
+ transaction.objectStore("clothes").add({
+  name, colour, category, photo:file,
+  created:Date.now()
+ });
+
+ transaction.oncomplete = () => {
+  document.getElementById("name").value = "";
+  document.getElementById("colour").value = "";
+  document.getElementById("photo").value = "";
+  message.textContent = "Your piece has been saved ♡";
+  showItems();
+ };
+ transaction.onerror = () => {
+  message.textContent = "Couldn't save this item. Please try again.";
+ };
+}
+
+function showItems() {
+ if (!db) return;
+ const area = document.getElementById("wardrobe");
+ area.replaceChildren();
+
+ const transaction = db.transaction("clothes","readonly");
+ const request = transaction.objectStore("clothes").getAll();
+
+ request.onsuccess = () => {
+  const items = request.result;
+  document.getElementById("count").textContent =
+   items.length + (items.length === 1 ? " piece" : " pieces");
+
+  items.reverse().forEach(item => {
+   const card = document.createElement("div");
+   card.className = "item";
+
+   const img = document.createElement("img");
+   const url = URL.createObjectURL(item.photo);
+   img.src = url;
+   img.alt = item.name;
+
+   const info = document.createElement("div");
+   info.className = "info";
+
+   const title = document.createElement("strong");
+   title.textContent = item.name;
+
+   const details = document.createElement("p");
+   details.textContent = item.category + " · " + (item.colour || "No colour");
+
+   const remove = document.createElement("button");
+   remove.className = "delete";
+   remove.textContent = "Remove";
+   remove.onclick = () => deleteItem(item.id);
+
+   info.append(title,details,remove);
+   card.append(img,info);
+   area.append(card);
+  });
+ };
+}
+
+function deleteItem(id) {
+ if (!confirm("Remove this clothing item?")) return;
+ const transaction = db.transaction("clothes","readwrite");
+ transaction.objectStore("clothes").delete(id);
+ transaction.oncomplete = showItems;
+}
+</script>
+</body>
+</html>
