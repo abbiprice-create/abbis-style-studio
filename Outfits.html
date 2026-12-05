@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Outfit Studio | Abbi's Style Studio</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 20px;
+  background: #f6f2eb;
+  color: #51483e;
+  font-family: Arial, sans-serif;
+}
+
+main {
+  max-width: 750px;
+  margin: auto;
+}
+
+h1, h2 {
+  font-family: Georgia, serif;
+  font-weight: normal;
+}
+
+h1 {
+  text-align: center;
+  font-size: 32px;
+  margin-bottom: 8px;
+}
+
+.subtitle {
+  text-align: center;
+  color: #89847c;
+  margin-bottom: 25px;
+}
+
+a {
+  color: #827363;
+  text-decoration: none;
+}
+
+.panel {
+  background: #fffdf9;
+  padding: 18px;
+  border-radius: 18px;
+  margin-bottom: 20px;
+}
+
+input, select, button {
+  font-family: inherit;
+  font-size: 16px;
+  width: 100%;
+  padding: 12px;
+  border-radius: 10px;
+  margin: 6px 0;
+}
+
+input, select {
+  border: 1px solid #ded6cb;
+  background: white;
+  color: #51483e;
+}
+
+button {
+  border: none;
+  background: #827363;
+  color: white;
+  cursor: pointer;
+}
+
+.secondary {
+  background: #eee6db;
+  color: #51483e;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.piece {
+  background: white;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  overflow: hidden;
+  cursor: pointer;
+  padding: 0;
+  margin: 0;
+  color: #51483e;
+  text-align: left;
+}
+
+.piece.selected {
+  border-color: #827363;
+  background: #eee6db;
+}
+
+.piece img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  background: #faf8f4;
+  display: block;
+}
+
+.info {
+  padding: 10px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.muted {
+  color: #89847c;
+  font-size: 13px;
+}
+
+.outfit {
+  padding: 15px;
+  background: #f6f2eb;
+  border-radius: 14px;
+  margin-top: 15px;
+}
+
+.outfit h3 {
+  font-family: Georgia, serif;
+  font-weight: normal;
+  margin-top: 0;
+}
+
+#message {
+  color: #827363;
+  font-size: 14px;
+}
+
+label {
+  display: block;
+  margin-top: 10px;
+  font-size: 14px;
+}
+</style>
+</head>
+
+<body>
+<main>
+
+<a href="index.html">← Back to home</a>
+
+<h1>Outfit Studio</h1>
+<p class="subtitle">Create your signature style ♡</p>
+
+<div class="panel">
+  <h2>Your outfit</h2>
+  <p class="muted" id="selectionCount">
+    No pieces selected
+  </p>
+
+  <div class="grid" id="preview"></div>
+
+  <label for="outfitName">Outfit name</label>
+  <input id="outfitName"
+    placeholder="e.g. Effortless weekend">
+
+  <label for="occasion">Occasion</label>
+  <select id="occasion">
+    <option>Everyday</option>
+    <option>Work</option>
+    <option>Weekend</option>
+    <option>Date Night</option>
+    <option>Going Out</option>
+    <option>Holiday</option>
+    <option>Special Occasion</option>
+  </select>
+
+  <button onclick="saveOutfit()">
+    ♡ Save to My Favourites
+  </button>
+
+  <button class="secondary"
+    onclick="clearSelection()">
+    Clear outfit
+  </button>
+
+  <p id="message" role="status"></p>
+</div>
+
+<div class="panel">
+  <h2>Choose your pieces</h2>
+
+  <p class="muted">
+    Tap any clothing item to add or remove it.
+  </p>
+
+  <input id="search" type="search"
+    placeholder="Search your wardrobe..."
+    oninput="showWardrobe()">
+
+  <select id="category"
+    onchange="showWardrobe()">
+    <option value="">All categories</option>
+    <option>Tops</option>
+    <option>Trousers</option>
+    <option>Jeans</option>
+    <option>Skirts</option>
+    <option>Dresses</option>
+    <option>Jackets &amp; Coats</option>
+    <option>Shoes</option>
+    <option>Bags</option>
+    <option>Accessories</option>
+  </select>
+
+  <p class="muted" id="wardrobeCount">
+    Loading wardrobe...
+  </p>
+
+  <div class="grid" id="wardrobe"></div>
+
+  <p>
+    <a href="Wardrobe.html">+ Add more clothes</a>
+  </p>
+</div>
+
+<div class="panel" id="favourites">
+  <h2>My Favourites ♡</h2>
+  <div id="savedOutfits"></div>
+</div>
+
+</main>
+
+<script>
+let clothes = [];
+let selected = new Set();
+let outfits = [];
+let ready = false;
+let imageUrls = new Map();
+
+const storageKey = "AbbisSavedOutfits";
+
+function message(text) {
+  document.getElementById("message").textContent = text;
+}
+
+try {
+  outfits = JSON.parse(
+    localStorage.getItem(storageKey) || "[]"
+  );
+
+  if (!Array.isArray(outfits)) {
+    throw new Error("Invalid outfits");
+  }
+} catch (error) {
+  outfits = [];
+  message("Saved outfits could not be loaded.");
+}
+
+const request = indexedDB.open("AbbisStyleStudio", 1);
+
+request.onupgradeneeded = event => {
+  const db = event.target.result;
+
+  if (!db.objectStoreNames.contains("clothes")) {
+    db.createObjectStore("clothes", {
+      keyPath: "id",
+      autoIncrement: true
+    });
+  }
+};
+
+request.onsuccess = event => {
+  const db = event.target.result;
+
+  const transaction =
+    db.transaction("clothes", "readonly");
+
+  const getClothes =
+    transaction.objectStore("clothes").getAll();
+
+  getClothes.onsuccess = () => {
+    clothes = getClothes.result;
+
+    clothes.forEach(item => {
+      if (item.photo instanceof Blob) {
+        imageUrls.set(
+          item.id,
+          URL.createObjectURL(item.photo)
+        );
+      }
+    });
+
+    ready = true;
+    showWardrobe();
+    showPreview();
+    showFavourites();
+  };
+
+  getClothes.onerror = () => {
+    document.getElementById("wardrobeCount")
+      .textContent = "Could not load your wardrobe.";
+  };
+
+  transaction.oncomplete = () => db.close();
+};
+
+request.onerror = () => {
+  document.getElementById("wardrobeCount")
+    .textContent = "Could not open your wardrobe.";
+};
+
+function makeCard(item, clickable) {
+  const card = document.createElement(
+    clickable ? "button" : "div"
+  );
+
+  card.className = "piece";
+
+  if (clickable) {
+    card.type = "button";
+    card.classList.toggle(
+      "selected", selected.has(item.id)
+    );
+
+    card.setAttribute(
+      "aria-pressed", selected.has(item.id)
+    );
+  }
+
+  if (imageUrls.has(item.id)) {
+    const img = document.createElement("img");
+    img.src = imageUrls.get(item.id);
+    img.alt = item.name;
+    img.loading = "lazy";
+    card.append(img);
+  }
+
+  const info = document.createElement("div");
+  info.className = "info";
+
+  const name = document.createElement("strong");
+  name.textContent = item.name;
+
+  const details = document.createElement("p");
+  details.className = "muted";
+  details.textContent =
+    item.category + " · " + (item.colour || "");
+
+  info.append(name, details);
+
+  if (clickable) {
+    const status = document.createElement("span");
+
+    status.textContent = selected.has(item.id)
+      ? "✓ Selected"
+      : "+ Add to outfit";
+
+    info.append(status);
+
+    card.onclick = () => {
+      if (selected.has(item.id)) {
+        selected.delete(item.id);
+      } else {
+        selected.add(item.id);
+      }
+
+      message("");
+      showWardrobe();
+      showPreview();
+    };
+  }
+
+  card.append(info);
+  return card;
+}
+
+function showWardrobe() {
+  if (!ready) return;
+
+  const area = document.getElementById("wardrobe");
+  const category =
+    document.getElementById("category").value;
+
+  const search =
+    document.getElementById("search")
+      .value.trim().toLowerCase();
+
+  area.replaceChildren();
+
+  const filtered = clothes.filter(item => {
+    const text = [
+      item.name,
+      item.category,
+      item.colour
+    ].join(" ").toLowerCase();
+
+    return (!category || item.category === category)
+      && text.includes(search);
+  });
+
+  document.getElementById("wardrobeCount")
+    .textContent = filtered.length + " pieces";
+
+  filtered.slice().reverse().forEach(item => {
+    area.append(makeCard(item, true));
+  });
+
+  if (!filtered.length) {
+    const empty = document.createElement("p");
+    empty.textContent = "No matching clothes.";
+    area.append(empty);
+  }
+}
+
+function showPreview() {
+  const preview = document.getElementById("preview");
+  preview.replaceChildren();
+
+  const pieces = clothes.filter(item =>
+    selected.has(item.id)
+  );
+
+  document.getElementById("selectionCount")
+    .textContent = pieces.length
+      ? pieces.length + " pieces selected"
+      : "No pieces selected";
+
+  pieces.forEach(item => {
+    preview.append(makeCard(item, false));
+  });
+}
+
+function clearSelection() {
+  selected.clear();
+
+  document.getElementById("outfitName").value = "";
+  document.getElementById("occasion").selectedIndex = 0;
+
+  message("");
+  showWardrobe();
+  showPreview();
+}
+
+function saveOutfit() {
+  if (!ready) {
+    message("Please wait for your wardrobe to load.");
+    return;
+  }
+
+  const name = document.getElementById("outfitName")
+    .value.trim();
+
+  const occasion =
+    document.getElementById("occasion").value;
+
+  if (!selected.size) {
+    message("Choose some clothing pieces first.");
+    return;
+  }
+
+  if (!name) {
+    message("Give your outfit a name first.");
+    return;
+  }
+
+  const outfit = {
+    id: crypto.randomUUID(),
+    name: name,
+    occasion: occasion,
+    items: Array.from(selected),
+    created: Date.now()
+  };
+
+  const updated = [outfit, ...outfits];
+
+  try {
+    localStorage.setItem(
+      storageKey, JSON.stringify(updated)
+    );
+  } catch (error) {
+    message("Could not save your outfit.");
+    return;
+  }
+
+  outfits = updated;
+  clearSelection();
+  showFavourites();
+  message("Your outfit has been saved ♡");
+}
+
+function showFavourites() {
+  const area =
+    document.getElementById("savedOutfits");
+
+  area.replaceChildren();
+
+  if (!outfits.length) {
+    area.textContent = "Your saved outfits will appear here.";
+    return;
+  }
+
+  outfits.forEach(outfit => {
+    const box = document.createElement("div");
+    box.className = "outfit";
+
+    const title = document.createElement("h3");
+    title.textContent = outfit.name;
+
+    const occasion = document.createElement("p");
+    occasion.className = "muted";
+    occasion.textContent = outfit.occasion;
+
+    const grid = document.createElement("div");
+    grid.className = "grid";
+
+    outfit.items.forEach(id => {
+      const item = clothes.find(piece => piece.id === id);
+
+      if (item) {
+        grid.append(makeCard(item, false));
+      } else {
+        const missing = document.createElement("p");
+        missing.className = "muted";
+        missing.textContent = "Piece removed from wardrobe";
+        grid.append(missing);
+      }
+    });
+
+    const reuse = document.createElement("button");
+    reuse.textContent = "Style this outfit again";
+
+    reuse.onclick = () => {
+      selected = new Set(outfit.items.filter(id =>
+        clothes.some(item => item.id === id)
+      ));
+
+      document.getElementById("outfitName")
+        .value = outfit.name;
+
+      document.getElementById("occasion")
+        .value = outfit.occasion;
+
+      showPreview();
+      showWardrobe();
+      message("");
+      window.scrollTo({top: 0, behavior: "smooth"});
+    };
+
+    const remove = document.createElement("button");
+    remove.className = "secondary";
+    remove.textContent = "Remove outfit";
+
+    remove.onclick = () => {
+      if (!confirm("Remove this saved outfit?")) return;
+
+      const updated = outfits.filter(item =>
+        item.id !== outfit.id
+      );
+
+      try {
+        localStorage.setItem(
+          storageKey, JSON.stringify(updated)
+        );
+
+        outfits = updated;
+        showFavourites();
+      } catch (error) {
+        alert("Could not remove outfit.");
+      }
+    };
+
+    box.append(title, occasion, grid, reuse, remove);
+    area.append(box);
+  });
+}
+</script>
+</body>
+</html>
