@@ -258,6 +258,85 @@ function deleteItem(id) {
  transaction.objectStore("clothes").delete(id);
  transaction.oncomplete = showItems;
 }
+ function editItem(id) {
+  const request = db.transaction("clothes", "readonly")
+    .objectStore("clothes").get(id);
+
+  request.onsuccess = () => {
+    const item = request.result;
+    if (!item) return;
+
+    document.getElementById("name").value = item.name;
+    document.getElementById("colour").value = item.colour || "";
+    document.getElementById("category").value = item.category;
+
+    const photo = document.getElementById("photo");
+    photo.value = "";
+
+    const button = document.querySelector('button[onclick="addItem()"]');
+    button.textContent = "Save changes";
+    button.onclick = () => {
+      const name = document.getElementById("name").value.trim();
+      if (!name) {
+        alert("Please enter an item name.");
+        return;
+      }
+
+      const file = photo.files[0];
+      if (file && !file.type.startsWith("image/")) {
+        alert("Please choose an image.");
+        return;
+      }
+
+      const transaction = db.transaction("clothes", "readwrite");
+
+      transaction.objectStore("clothes").put({
+        ...item,
+        name: name,
+        colour: document.getElementById("colour").value.trim(),
+        category: document.getElementById("category").value,
+        photo: file || item.photo
+      });
+
+      transaction.oncomplete = () => {
+        resetEditor();
+        showItems();
+        document.getElementById("message").textContent =
+          "Your changes have been saved ♡";
+      };
+
+      transaction.onerror = () => {
+        alert("Changes could not be saved. Please try again.");
+      };
+    };
+
+    let cancel = document.getElementById("cancelEdit");
+
+    if (!cancel) {
+      cancel = document.createElement("button");
+      cancel.id = "cancelEdit";
+      cancel.textContent = "Cancel";
+      button.after(cancel);
+    }
+
+    cancel.onclick = resetEditor;
+
+    function resetEditor() {
+      document.getElementById("name").value = "";
+      document.getElementById("colour").value = "";
+      photo.value = "";
+      button.textContent = "+ Add to my wardrobe";
+      button.onclick = addItem;
+      cancel.remove();
+      document.getElementById("message").textContent = "";
+    }
+
+    document.getElementById("message").textContent =
+      "Editing " + item.name + ". Choose a new photo only if you want to replace it.";
+
+    photo.scrollIntoView({behavior: "smooth", block: "center"});
+  };
+}
 </script>
 </body>
 </html>
