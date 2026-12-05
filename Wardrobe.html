@@ -86,6 +86,26 @@ input,select {
 </div>
 
 <h2>My collection</h2>
+ <input id="wardrobeSearch" type="search"
+placeholder="Search your wardrobe..."
+oninput="showItems()">
+
+<select id="filterCategory" onchange="showItems()">
+  <option value="">All categories</option>
+  <option>Tops</option>
+  <option>Trousers</option>
+  <option>Jeans</option>
+  <option>Skirts</option>
+  <option>Dresses</option>
+  <option>Jackets & Coats</option>
+  <option>Shoes</option>
+  <option>Bags</option>
+  <option>Accessories</option>
+</select>
+
+<select id="filterColour" onchange="showItems()">
+  <option value="">All colours</option>
+</select>
 <div id="count" style="color:#89847c;margin-bottom:15px">Loading...</div>
 <div class="grid" id="wardrobe"></div>
 
