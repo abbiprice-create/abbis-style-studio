@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Outfit Planner | Abbi's Style Studio</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 20px;
+  background: #f6f2eb;
+  color: #51483e;
+  font-family: Arial, sans-serif;
+}
+
+main {
+  max-width: 750px;
+  margin: auto;
+}
+
+h1, h2, h3 {
+  font-family: Georgia, serif;
+  font-weight: normal;
+}
+
+h1 {
+  text-align: center;
+  font-size: 32px;
+  margin-bottom: 8px;
+}
+
+.subtitle {
+  text-align: center;
+  color: #89847c;
+  margin-bottom: 25px;
+}
+
+a {
+  color: #827363;
+  text-decoration: none;
+}
+
+.panel {
+  background: #fffdf9;
+  padding: 16px;
+  border-radius: 18px;
+  margin-bottom: 20px;
+}
+
+.monthbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.monthbar h2 {
+  text-align: center;
+  font-size: 20px;
+}
+
+button, select {
+  font-family: inherit;
+  font-size: 16px;
+  padding: 12px;
+  border-radius: 10px;
+  margin: 6px 0;
+}
+
+button {
+  background: #827363;
+  color: white;
+  border: none;
+  cursor: pointer;
+}
+
+select {
+  width: 100%;
+  border: 1px solid #ded6cb;
+  background: white;
+  color: #51483e;
+}
+
+.full {
+  width: 100%;
+}
+
+.secondary {
+  background: #eee6db;
+  color: #51483e;
+}
+
+.calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.weekday {
+  text-align: center;
+  font-size: 11px;
+  color: #89847c;
+  padding: 8px 0;
+}
+
+.day {
+  position: relative;
+  background: #f6f2eb;
+  color: #51483e;
+  aspect-ratio: 1;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  font-size: 14px;
+  border: 1px solid transparent;
+}
+
+.day.today {
+  border-color: #827363;
+}
+
+.day.planned {
+  background: #e5d9c9;
+}
+
+.day.active {
+  background: #827363;
+  color: white;
+}
+
+.dot {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.piece {
+  background: white;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.piece img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  background: #faf8f4;
+  display: block;
+}
+
+.info {
+  padding: 10px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.muted {
+  color: #89847c;
+  font-size: 13px;
+}
+
+#message {
+  color: #827363;
+  font-size: 14px;
+}
+
+.legend {
+  display: flex;
+  gap: 15px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: #89847c;
+  margin-top: 15px;
+}
+
+.outfit {
+  background: #f6f2eb;
+  padding: 14px;
+  border-radius: 14px;
+  margin-bottom: 15px;
+}
+
+</style>
+</head>
+
+<body>
+<main>
+
+<a href="index.html">← Back to home</a>
+
+<h1>Outfit Planner</h1>
+<p class="subtitle">
+  A little planning, effortless style ♡
+</p>
+
+<div class="panel">
+
+  <div class="monthbar">
+    <button onclick="changeMonth(-1)"
+      aria-label="Previous month">‹</button>
+
+    <h2 id="monthTitle"></h2>
+
+    <button onclick="changeMonth(1)"
+      aria-label="Next month">›</button>
+  </div>
+
+  <div class="calendar" id="calendar"></div>
+
+  <div class="legend">
+    <span>● Outfit planned</span>
+    <span>Outlined = Today</span>
+  </div>
+
+  <button class="secondary full"
+    onclick="goToday()">Back to today</button>
+
+</div>
+
+<div class="panel">
+
+  <h2 id="dateTitle"></h2>
+
+  <div id="plannedOutfit"></div>
+
+  <label for="outfitSelect">
+    Choose a saved outfit
+  </label>
+
+  <select id="outfitSelect">
+    <option value="">Choose an outfit...</option>
+  </select>
+
+  <button class="full" onclick="savePlan()">
+    ♡ Plan this outfit
+  </button>
+
+  <button class="secondary full"
+    id="removeButton"
+    onclick="removePlan()" hidden>
+    Remove planned outfit
+  </button>
+
+  <p id="message" role="status"></p>
+
+  <p>
+    <a href="Outfits.html">+ Create a new outfit</a>
+  </p>
+
+</div>
+
+</main>
+
+<script>
+
+const today = new Date();
+
+let selectedDate = new Date(
+  today.getFullYear(),
+  today.getMonth(),
+  today.getDate()
+);
+
+let viewDate = new Date(
+  today.getFullYear(),
+  today.getMonth(),
+  1
+);
+
+let clothes = [];
+let outfits = [];
+let plans = {};
+let imageUrls = new Map();
+let storageReady = true;
+
+const planKey = "AbbisOutfitPlanner";
+
+function dateKey(date) {
+  const year = date.getFullYear();
+  const month = String(
+    date.getMonth() + 1
+  ).padStart(2, "0");
+
+  const day = String(
+    date.getDate()
+  ).padStart(2, "0");
+
+  return year + "-" + month + "-" + day;
+}
+
+function message(text) {
+  document.getElementById("message")
+    .textContent = text;
+}
+
+try {
+  outfits = JSON.parse(
+    localStorage.getItem("AbbisSavedOutfits") || "[]"
+  );
+
+  plans = JSON.parse(
+    localStorage.getItem(planKey) || "{}"
+  );
+
+  if (!Array.isArray(outfits) ||
+      !plans ||
+      typeof plans !== "object" ||
+      Array.isArray(plans)) {
+    throw new Error("Invalid saved data");
+  }
+
+} catch (error) {
+  outfits = [];
+  plans = {};
+  storageReady = false;
+  message("Saved data could not be loaded.");
+}
+
+const request = indexedDB.open("AbbisStyleStudio", 1);
+
+request.onupgradeneeded = event => {
+  const db = event.target.result;
+
+  if (!db.objectStoreNames.contains("clothes")) {
+    db.createObjectStore("clothes", {
+      keyPath: "id",
+      autoIncrement: true
+    });
+  }
+};
+
+request.onsuccess = event => {
+  const db = event.target.result;
+
+  const transaction =
+    db.transaction("clothes", "readonly");
+
+  const getClothes =
+    transaction.objectStore("clothes").getAll();
+
+  getClothes.onsuccess = () => {
+    clothes = getClothes.result;
+
+    clothes.forEach(item => {
+      if (item.photo instanceof Blob) {
+        imageUrls.set(
+          item.id,
+          URL.createObjectURL(item.photo)
+        );
+      }
+    });
+
+    showDay();
+  };
+
+  getClothes.onerror = () => {
+    message("Could not load clothing photos.");
+  };
+
+  transaction.oncomplete = () => db.close();
+};
+
+request.onerror = () => {
+  message("Could not open your wardrobe.");
+};
+
+function showCalendar() {
+  const area =
+    document.getElementById("calendar");
+
+  area.replaceChildren();
+
+  document.getElementById("monthTitle")
+    .textContent = viewDate.toLocaleDateString(
+      "en-GB",
+      {month: "long", year: "numeric"}
+    );
+
+  ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    .forEach(day => {
+      const label = document.createElement("div");
+      label.className = "weekday";
+      label.textContent = day;
+      area.append(label);
+    });
+
+  const year = viewDate.getFullYear();
+  const month = viewDate.getMonth();
+
+  const firstDay =
+    (new Date(year, month, 1).getDay() + 6) % 7;
+
+  const totalDays =
+    new Date(year, month + 1, 0).getDate();
+
+  for (let i = 0; i < firstDay; i++) {
+    area.append(document.createElement("div"));
+  }
+
+  for (let day = 1; day <= totalDays; day++) {
+
+    const date = new Date(year, month, day);
+    const key = dateKey(date);
+
+    const button = document.createElement("button");
+
+    button.className = "day";
+    button.textContent = day;
+
+    button.setAttribute(
+      "aria-label",
+      date.toLocaleDateString("en-GB", {
+        dateStyle: "full"
+      })
+    );
+
+    if (key === dateKey(today)) {
+      button.classList.add("today");
+    }
+
+    if (plans[key]) {
+      button.classList.add("planned");
+
+      const dot = document.createElement("span");
+      dot.className = "dot";
+      button.append(dot);
+    }
+
+    if (key === dateKey(selectedDate)) {
+      button.classList.add("active");
+    }
+
+    button.onclick = () => {
+      selectedDate = date;
+      message("");
+      showCalendar();
+      showDay();
+    };
+
+    area.append(button);
+  }
+}
+
+function changeMonth(amount) {
+  viewDate = new Date(
+    viewDate.getFullYear(),
+    viewDate.getMonth() + amount,
+    1
+  );
+
+  selectedDate = new Date(viewDate);
+
+  message("");
+  showCalendar();
+  showDay();
+}
+
+function goToday() {
+  selectedDate = new Date(today);
+
+  viewDate = new Date(
+    today.getFullYear(),
+    today.getMonth(),
+    1
+  );
+
+  message("");
+  showCalendar();
+  showDay();
+}
+
+function showDay() {
+
+  document.getElementById("dateTitle")
+    .textContent = selectedDate.toLocaleDateString(
+      "en-GB",
+      {
+        weekday: "long",
+        day: "numeric",
+        month: "long"
+      }
+    );
+
+  const area =
+    document.getElementById("plannedOutfit");
+
+  const select =
+    document.getElementById("outfitSelect");
+
+  const remove =
+    document.getElementById("removeButton");
+
+  area.replaceChildren();
+
+  select.replaceChildren(
+    new Option("Choose an outfit...", "")
+  );
+
+  outfits.forEach(outfit => {
+    select.add(new Option(
+      outfit.name + " · " + outfit.occasion,
+      outfit.id
+    ));
+  });
+
+  const key = dateKey(selectedDate);
+  const plannedId = plans[key];
+
+  remove.hidden = !plannedId;
+
+  const outfit = outfits.find(
+    item => item.id === plannedId
+  );
+
+  if (!outfit) {
+    const text = document.createElement("p");
+    text.className = "muted";
+
+    text.textContent = plannedId
+      ? "This outfit is no longer in your favourites."
+      : "Nothing planned for this day yet.";
+
+    area.append(text);
+    return;
+  }
+
+  select.value = outfit.id;
+
+  const box = document.createElement("div");
+  box.className = "outfit";
+
+  const title = document.createElement("h3");
+  title.textContent = outfit.name;
+
+  const occasion = document.createElement("p");
+  occasion.className = "muted";
+  occasion.textContent = outfit.occasion;
+
+  const grid = document.createElement("div");
+  grid.className = "grid";
+
+  outfit.items.forEach(id => {
+    const item = clothes.find(
+      piece => piece.id === id
+    );
+
+    const card = document.createElement("div");
+    card.className = "piece";
+
+    if (!item) {
+      card.textContent = "Piece unavailable";
+      grid.append(card);
+      return;
+    }
+
+    if (imageUrls.has(id)) {
+      const img = document.createElement("img");
+      img.src = imageUrls.get(id);
+      img.alt = item.name;
+      card.append(img);
+    }
+
+    const info = document.createElement("div");
+    info.className = "info";
+    info.textContent = item.name;
+
+    card.append(info);
+    grid.append(card);
+  });
+
+  box.append(title, occasion, grid);
+  area.append(box);
+}
+
+function savePlan() {
+
+  if (!storageReady) {
+    message("Storage is unavailable.");
+    return;
+  }
+
+  const id = document.getElementById(
+    "outfitSelect"
+  ).value;
+
+  if (!id || !outfits.some(item => item.id === id)) {
+    message("Please choose a saved outfit first.");
+    return;
+  }
+
+  const updated = {
+    ...plans,
+    [dateKey(selectedDate)]: id
+  };
+
+  try {
+    localStorage.setItem(
+      planKey, JSON.stringify(updated)
+    );
+
+    plans = updated;
+
+    showCalendar();
+    showDay();
+
+    message("Your outfit is planned ♡");
+
+  } catch (error) {
+    message("Could not save your plan.");
+  }
+}
+
+function removePlan() {
+
+  if (!storageReady) return;
+
+  if (!confirm("Remove the outfit from this day?")) {
+    return;
+  }
+
+  const updated = {...plans};
+
+  delete updated[dateKey(selectedDate)];
+
+  try {
+    localStorage.setItem(
+      planKey, JSON.stringify(updated)
+    );
+
+    plans = updated;
+
+    showCalendar();
+    showDay();
+
+    message("Planned outfit removed.");
+
+  } catch (error) {
+    message("Could not remove your plan.");
+  }
+}
+
+showCalendar();
+showDay();
+
+</script>
+</body>
+</html>
