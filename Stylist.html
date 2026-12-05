@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ask My Stylist | Abbi's Style Studio</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 20px;
+  background: #f6f2eb;
+  color: #51483e;
+  font-family: Arial, sans-serif;
+}
+
+main {
+  max-width: 750px;
+  margin: auto;
+}
+
+h1, h2 {
+  font-family: Georgia, serif;
+  font-weight: normal;
+}
+
+h1 {
+  text-align: center;
+  font-size: 32px;
+  margin-bottom: 8px;
+}
+
+.subtitle {
+  text-align: center;
+  color: #89847c;
+  margin-bottom: 25px;
+}
+
+a {
+  color: #827363;
+  text-decoration: none;
+}
+
+.panel {
+  background: #fffdf9;
+  padding: 18px;
+  border-radius: 18px;
+  margin-bottom: 20px;
+}
+
+input, select, textarea, button {
+  font-family: inherit;
+  font-size: 16px;
+  width: 100%;
+  padding: 12px;
+  border-radius: 10px;
+  margin: 6px 0;
+}
+
+input, select, textarea {
+  border: 1px solid #ded6cb;
+  background: white;
+  color: #51483e;
+}
+
+textarea {
+  min-height: 110px;
+  resize: vertical;
+}
+
+button {
+  background: #827363;
+  color: white;
+  border: none;
+  cursor: pointer;
+}
+
+.secondary {
+  background: #eee6db;
+  color: #51483e;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.piece {
+  background: white;
+  color: #51483e;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  overflow: hidden;
+  padding: 0;
+  margin: 0;
+  text-align: left;
+}
+
+.piece.selected {
+  border-color: #827363;
+  background: #eee6db;
+}
+
+.piece img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  background: #faf8f4;
+  display: block;
+}
+
+.info {
+  padding: 10px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.muted {
+  color: #89847c;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+label {
+  display: block;
+  margin-top: 12px;
+  font-size: 14px;
+}
+
+#message {
+  color: #827363;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.privacy {
+  background: #eee6db;
+  padding: 14px;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+#photoPreview {
+  width: 100%;
+  border-radius: 12px;
+  margin-top: 12px;
+}
+
+</style>
+</head>
+
+<body>
+<main>
+
+<a href="index.html">← Back to home</a>
+
+<h1>Ask My Stylist</h1>
+
+<p class="subtitle">
+  Your wardrobe. Your style. Your confidence. ♡
+</p>
+
+<div class="panel">
+
+<h2>How can I help you?</h2>
+
+<label for="stylingType">Styling advice</label>
+
+<select id="stylingType">
+  <option>What should I wear today?</option>
+  <option>Style a specific clothing item</option>
+  <option>Create an effortless casual chic outfit</option>
+  <option>Give me outfit feedback</option>
+  <option>Create a capsule wardrobe</option>
+  <option>Plan my holiday outfits</option>
+  <option>Identify gaps in my wardrobe</option>
+  <option>Help me shop smarter</option>
+  <option>Create several outfits from these pieces</option>
+  <option>Something else</option>
+</select>
+
+<label for="occasion">Occasion</label>
+
+<select id="occasion">
+  <option>Everyday</option>
+  <option>Work</option>
+  <option>Weekend</option>
+  <option>Date Night</option>
+  <option>Going Out</option>
+  <option>Holiday</option>
+  <option>Special Occasion</option>
+  <option>Any occasion</option>
+</select>
+
+<label for="weather">Weather or season</label>
+
+<input id="weather"
+placeholder="e.g. Cold, rainy, autumn">
+
+<label for="question">Anything else?</label>
+
+<textarea id="question"
+placeholder="Tell your stylist what you need..."></textarea>
+
+</div>
+
+<div class="panel">
+
+<h2>Choose your clothes</h2>
+
+<p class="muted">
+Select the pieces you would like your stylist to see.
+</p>
+
+<input id="search" type="search"
+placeholder="Search your wardrobe..."
+oninput="showWardrobe()">
+
+<select id="category" onchange="showWardrobe()">
+  <option value="">All categories</option>
+  <option>Tops</option>
+  <option>Trousers</option>
+  <option>Jeans</option>
+  <option>Skirts</option>
+  <option>Dresses</option>
+  <option>Jackets &amp; Coats</option>
+  <option>Shoes</option>
+  <option>Bags</option>
+  <option>Accessories</option>
+</select>
+
+<button class="secondary" onclick="selectAll()">
+Select all clothes
+</button>
+
+<button class="secondary" onclick="clearSelection()">
+Clear selection
+</button>
+
+<p id="count" class="muted">Loading wardrobe...</p>
+
+<div id="wardrobe" class="grid"></div>
+
+</div>
+
+<div class="panel">
+
+<h2>Your styling request</h2>
+
+<button onclick="prepareRequest()">
+✨ Prepare my styling request
+</button>
+
+<textarea id="prompt"
+placeholder="Your personalised styling request will appear here..."
+readonly></textarea>
+
+<button class="secondary" onclick="copyRequest()">
+Copy styling request
+</button>
+
+<button onclick="preparePhotos()">
+Prepare selected photos
+</button>
+
+<img id="photoPreview" hidden
+alt="Selected wardrobe photo collage">
+
+<div id="photoActions" hidden>
+
+<button onclick="sharePhotos()">
+Share photo collage
+</button>
+
+<p class="muted">
+You can also press and hold the collage to save it
+to your iPhone Photos library.
+</p>
+
+</div>
+
+<button onclick="openChatGPT()">
+Open ChatGPT ♡
+</button>
+
+<p id="message" role="status"></p>
+
+<div class="privacy">
+<strong>Your privacy matters ♡</strong>
+<p>
+Your wardrobe photos stay on your device until
+you choose to share them. Preparing a request
+or collage does not upload anything.
+</p>
+<p>
+Copy your request, open ChatGPT and paste it
+into a conversation. Attach your prepared
+photo collage if you want visual styling advice.
+</p>
+</div>
+
+</div>
+
+</main>
+
+<script>
+
+let clothes = [];
+let selected = new Set();
+let imageUrls = new Map();
+let collageBlob = null;
+let collageUrl = null;
+let ready = false;
+
+function message(text) {
+  document.getElementById("message").textContent = text;
+}
+
+const request = indexedDB.open("AbbisStyleStudio", 1);
+
+request.onupgradeneeded = event => {
+  const db = event.target.result;
+
+  if (!db.objectStoreNames.contains("clothes")) {
+    db.createObjectStore("clothes", {
+      keyPath: "id",
+      autoIncrement: true
+    });
+  }
+};
+
+request.onsuccess = event => {
+  const db = event.target.result;
+
+  const transaction =
+    db.transaction("clothes", "readonly");
+
+  const getClothes =
+    transaction.objectStore("clothes").getAll();
+
+  getClothes.onsuccess = () => {
+    clothes = getClothes.result;
+
+    clothes.forEach(item => {
+      if (item.photo instanceof Blob) {
+        imageUrls.set(
+          item.id,
+          URL.createObjectURL(item.photo)
+        );
+      }
+    });
+
+    ready = true;
+    showWardrobe();
+  };
+
+  getClothes.onerror = () => {
+    message("Could not load your wardrobe.");
+  };
+
+  transaction.oncomplete = () => db.close();
+};
+
+request.onerror = () => {
+  message("Could not open your wardrobe.");
+};
+
+function invalidateRequest() {
+  document.getElementById("prompt").value = "";
+  document.getElementById("photoPreview").hidden = true;
+  document.getElementById("photoActions").hidden = true;
+  collageBlob = null;
+
+  if (collageUrl) {
+    URL.revokeObjectURL(collageUrl);
+    collageUrl = null;
+  }
+}
+
+function showWardrobe() {
+  if (!ready) return;
+
+  const area = document.getElementById("wardrobe");
+
+  const search = document.getElementById("search")
+    .value.trim().toLowerCase();
+
+  const category =
+    document.getElementById("category").value;
+
+  area.replaceChildren();
+
+  const filtered = clothes.filter(item => {
+    const text = [
+      item.name,
+      item.colour,
+      item.category
+    ].join(" ").toLowerCase();
+
+    return text.includes(search)
+      && (!category || item.category === category);
+  });
+
+  document.getElementById("count").textContent =
+    selected.size + " selected · " +
+    filtered.length + " shown";
+
+  filtered.slice().reverse().forEach(item => {
+
+    const card = document.createElement("button");
+    card.className = "piece";
+
+    card.classList.toggle(
+      "selected", selected.has(item.id)
+    );
+
+    card.setAttribute(
+      "aria-pressed", selected.has(item.id)
+    );
+
+    if (imageUrls.has(item.id)) {
+      const img = document.createElement("img");
+      img.src = imageUrls.get(item.id);
+      img.alt = item.name;
+      img.loading = "lazy";
+      card.append(img);
+    }
+
+    const info = document.createElement("div");
+    info.className = "info";
+
+    const name = document.createElement("strong");
+    name.textContent = item.name;
+
+    const details = document.createElement("p");
+    details.className = "muted";
+    details.textContent =
+      item.category + " · " + (item.colour || "");
+
+    const status = document.createElement("span");
+
+    status.textContent = selected.has(item.id)
+      ? "✓ Selected"
+      : "+ Select";
+
+    info.append(name, details, status);
+    card.append(info);
+
+    card.onclick = () => {
+      if (selected.has(item.id)) {
+        selected.delete(item.id);
+      } else {
+        selected.add(item.id);
+      }
+
+      invalidateRequest();
+      showWardrobe();
+      message("");
+    };
+
+    area.append(card);
+  });
+}
+
+function selectAll() {
+  selected = new Set(clothes.map(item => item.id));
+  invalidateRequest();
+  showWardrobe();
+}
+
+function clearSelection() {
+  selected.clear();
+  invalidateRequest();
+  showWardrobe();
+}
+
+function selectedItems() {
+  return clothes.filter(item =>
+    selected.has(item.id)
+  );
+}
+
+function prepareRequest() {
+
+  const type =
+    document.getElementById("stylingType").value;
+
+  const occasion =
+    document.getElementById("occasion").value;
+
+  const weather =
+    document.getElementById("weather").value.trim();
+
+  const question =
+    document.getElementById("question").value.trim();
+
+  const pieces = selectedItems();
+
+  const wardrobe = pieces.map((item, index) =>
+    (index + 1) + ". " +
+    item.name + " - " +
+    item.category + " - " +
+    (item.colour || "Colour not specified")
+  ).join("\n");
+
+  const prompt = [
+    "Act as my personal fashion stylist.",
+    "My preferred style is modern, effortless casual chic.",
+    "I love wearable, polished and versatile outfits.",
+    "",
+    "Styling request: " + type,
+    "Occasion: " + occasion,
+    "Weather or season: " + (weather || "Not specified"),
+    "Additional details: " + (question || "None"),
+    "",
+    "Selected pieces from my wardrobe:",
+    wardrobe || "No specific pieces selected.",
+    "",
+    "If I attach a photo collage, use the numbered photos",
+    "to assess the colours, shapes and textures.",
+    "Prioritise clothes I already own.",
+    "Suggest practical outfit combinations and explain",
+    "how to style them, including shoes and accessories.",
+    "Clearly distinguish any suggested new purchases",
+    "from items already in my wardrobe."
+  ].join("\n");
+
+  document.getElementById("prompt").value = prompt;
+
+  message("Your personalised request is ready ♡");
+
+  return prompt;
+}
+
+async function copyRequest() {
+  const text = prepareRequest();
+
+  try {
+    await navigator.clipboard.writeText(text);
+    message("Request copied. Paste it into ChatGPT.");
+  } catch (error) {
+    const field = document.getElementById("prompt");
+    field.focus();
+    field.select();
+    message("Select and copy the request manually.");
+  }
+}
+
+function loadImage(url) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = url;
+  });
+}
+
+async function preparePhotos() {
+
+  const pieces = selectedItems();
+
+  if (!pieces.length) {
+    message("Select some clothing pieces first.");
+    return;
+  }
+
+  if (pieces.length > 20) {
+    message("Please select up to 20 pieces per collage.");
+    return;
+  }
+
+  invalidateRequest();
+  prepareRequest();
+
+  const canvas = document.createElement("canvas");
+  const columns = 3;
+  const cellWidth = 400;
+  const cellHeight = 460;
+  const rows = Math.ceil(pieces.length / columns);
+
+  canvas.width = columns * cellWidth;
+  canvas.height = rows * cellHeight;
+
+  const ctx = canvas.getContext("2d");
+
+  ctx.fillStyle = "#f6f2eb";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  message("Preparing your clothing collage...");
+
+  for (let i = 0; i < pieces.length; i++) {
+
+    const item = pieces[i];
+
+    const x = (i % columns) * cellWidth;
+    const y = Math.floor(i / columns) * cellHeight;
+
+    ctx.fillStyle = "#fffdf9";
+    ctx.fillRect(x + 8, y + 8, 384, 444);
+
+    if (imageUrls.has(item.id)) {
+      try {
+        const img = await loadImage(
+          imageUrls.get(item.id)
+        );
+
+        const scale = Math.min(
+          360 / img.width,
+          360 / img.height
+        );
+
+        const width = img.width * scale;
+        const height = img.height * scale;
+
+        ctx.drawImage(
+          img,
+          x + (400 - width) / 2,
+          y + 15 + (360 - height) / 2,
+          width,
+          height
+        );
+
+      } catch (error) {
+        ctx.fillStyle = "#51483e";
+        ctx.font = "20px Arial";
+        ctx.fillText("Photo unavailable", x + 30, y + 180);
+      }
+    }
+
+    ctx.fillStyle = "#51483e";
+    ctx.font = "bold 20px Arial";
+
+    ctx.fillText(
+      (i + 1) + ". " + item.name,
+      x + 20,
+      y + 400,
+      360
+    );
+
+    ctx.font = "18px Arial";
+
+    ctx.fillText(
+      item.category + " · " + (item.colour || ""),
+      x + 20,
+      y + 430,
+      360
+    );
+  }
+
+  collageBlob = await new Promise(resolve => {
+    canvas.toBlob(resolve, "image/jpeg", 0.88);
+  });
+
+  if (!collageBlob) {
+    message("Could not create your collage.");
+    return;
+  }
+
+  collageUrl = URL.createObjectURL(collageBlob);
+
+  const preview = document.getElementById("photoPreview");
+
+  preview.src = collageUrl;
+  preview.hidden = false;
+
+  document.getElementById("photoActions").hidden = false;
+
+  message("Your photo collage is ready ♡");
+}
+
+async function sharePhotos() {
+
+  if (!collageBlob) {
+    message("Prepare your photos first.");
+    return;
+  }
+
+  const file = new File(
+    [collageBlob],
+    "Abbis-Wardrobe.jpg",
+    {type: "image/jpeg"}
+  );
+
+  try {
+    if (navigator.canShare &&
+        navigator.canShare({files: [file]})) {
+
+      await navigator.share({
+        files: [file],
+        title: "Abbi's Style Studio"
+      });
+
+    } else {
+      message("Press and hold the collage to save it to Photos.");
+    }
+  } catch (error) {
+    message("You can press and hold the collage to save it.");
+  }
+}
+
+function openChatGPT() {
+  window.open("https://chatgpt.com/", "_blank", "noopener");
+}
+
+</script>
+</body>
+</html>
