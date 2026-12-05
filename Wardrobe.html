@@ -241,7 +241,11 @@ area.replaceChildren();
    remove.textContent = "Remove";
    remove.onclick = () => deleteItem(item.id);
 
-   info.append(title,details,remove);
+   const edit = document.createElement("button");
+edit.textContent = "Edit";
+edit.onclick = () => editItem(item.id);
+
+info.append(title,details,edit,remove);
    card.append(img,info);
    area.append(card);
   });
