@@ -182,7 +182,39 @@ function showItems() {
  const request = transaction.objectStore("clothes").getAll();
 
  request.onsuccess = () => {
-  const items = request.result;
+ const allItems = request.result;
+
+const search = document.getElementById("wardrobeSearch").value.trim().toLowerCase();
+const category = document.getElementById("filterCategory").value;
+const colourSelect = document.getElementById("filterColour");
+const selectedColour = colourSelect.value;
+
+const colours = [...new Set(allItems.map(item =>
+  (item.colour || "").trim().toLowerCase()
+).filter(Boolean))].sort();
+
+colourSelect.replaceChildren(new Option("All colours", ""));
+
+colours.forEach(colour => {
+  colourSelect.add(new Option(
+    colour.charAt(0).toUpperCase() + colour.slice(1),
+    colour
+  ));
+});
+
+colourSelect.value = colours.includes(selectedColour)
+  ? selectedColour : "";
+
+const items = allItems.filter(item => {
+  const itemColour = (item.colour || "").trim().toLowerCase();
+  const text = [item.name, item.category, item.colour].join(" ").toLowerCase();
+
+  return text.includes(search)
+    && (!category || item.category === category)
+    && (!colourSelect.value || itemColour === colourSelect.value);
+});
+
+area.replaceChildren();
   document.getElementById("count").textContent =
    items.length + (items.length === 1 ? " piece" : " pieces");
 
