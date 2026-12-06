@@ -1,0 +1,13 @@
+{
+  "name": "Abbi’s Style Studio",
+  "short_name": "Style Studio",
+  "description": "Your personal wardrobe and styling sanctuary",
+  "id": "./",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f6f2eb",
+  "theme_color": "#f6f2eb",
+  "lang": "en-GB"
+}
