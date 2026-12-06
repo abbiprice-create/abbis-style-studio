@@ -9,5 +9,13 @@
   "orientation": "portrait",
   "background_color": "#f6f2eb",
   "theme_color": "#f6f2eb",
-  "lang": "en-GB"
+  "lang": "en-GB",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
 }
