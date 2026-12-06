@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bulk Import | Abbi's Style Studio</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 20px;
+  background: #f6f2eb;
+  color: #51483e;
+  font-family: Arial, sans-serif;
+}
+
+main {
+  max-width: 750px;
+  margin: auto;
+}
+
+h1, h2 {
+  font-family: Georgia, serif;
+  font-weight: normal;
+}
+
+h1 {
+  text-align: center;
+  font-size: 30px;
+}
+
+.subtitle {
+  text-align: center;
+  color: #89847c;
+  margin-bottom: 25px;
+}
+
+a {
+  color: #827363;
+  text-decoration: none;
+}
+
+.panel {
+  background: #fffdf9;
+  padding: 18px;
+  border-radius: 18px;
+  margin-bottom: 18px;
+}
+
+.upload {
+  display: block;
+  border: 2px dashed #c9bbaa;
+  padding: 25px 15px;
+  border-radius: 14px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.upload strong {
+  display: block;
+  font-size: 18px;
+  margin-bottom: 8px;
+}
+
+input, select, button {
+  width: 100%;
+  padding: 12px;
+  margin: 6px 0;
+  border-radius: 10px;
+  font-size: 16px;
+  font-family: inherit;
+}
+
+input, select {
+  background: white;
+  color: #51483e;
+  border: 1px solid #ded6cb;
+}
+
+button {
+  background: #827363;
+  color: white;
+  border: none;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.5;
+}
+
+.secondary {
+  background: #eee6db;
+  color: #51483e;
+}
+
+.item {
+  display: grid;
+  grid-template-columns: 100px minmax(0, 1fr);
+  gap: 12px;
+  background: #fffdf9;
+  padding: 14px;
+  border-radius: 16px;
+  margin-bottom: 14px;
+}
+
+.item img {
+  width: 100%;
+  height: 140px;
+  object-fit: contain;
+  background: #f6f2eb;
+  border-radius: 10px;
+}
+
+label {
+  font-size: 13px;
+}
+
+.muted {
+  font-size: 13px;
+  color: #89847c;
+  line-height: 1.6;
+}
+
+#message {
+  line-height: 1.6;
+  font-size: 14px;
+}
+
+.privacy {
+  text-align: center;
+  color: #89847c;
+  font-size: 12px;
+  margin: 20px 0;
+}
+
+[hidden] {
+  display: none !important;
+}
+</style>
+</head>
+
+<body>
+<main>
+
+<a href="Wardrobe.html">← Back to My Wardrobe</a>
+
+<h1>Bulk Photo Import</h1>
+
+<p class="subtitle">
+Build your dream wardrobe ♡
+</p>
+
+<div class="panel">
+
+<label class="upload" for="photos">
+
+<strong>＋ Select clothing photos</strong>
+
+<span class="muted">
+Choose multiple photos from your iPhone
+</span>
+
+</label>
+
+<input id="photos"
+type="file"
+accept="image/*"
+multiple
+hidden>
+
+<p class="muted">
+Select several clothing photos at once.
+You can add more photos before saving.
+</p>
+
+</div>
+
+<div id="review" hidden>
+
+<div class="panel">
+
+<h2>Review your clothing</h2>
+
+<p id="count"></p>
+
+<p class="muted">
+Give each piece a name, colour and category.
+Remove any photos you don't want to keep.
+</p>
+
+<label for="bulkCategory">
+Apply a category to all selected items
+</label>
+
+<select id="bulkCategory">
+  <option value="">Choose a category</option>
+</select>
+
+<button class="secondary"
+onclick="applyCategory()">
+Apply category to all
+</button>
+
+<label for="bulkColour">
+Apply the same colour to all items
+</label>
+
+<input id="bulkColour"
+placeholder="e.g. Black">
+
+<button class="secondary"
+onclick="applyColour()">
+Apply colour to all
+</button>
+
+</div>
+
+<div id="items"></div>
+
+</div>
+
+<div class="panel">
+
+<button id="saveButton"
+onclick="saveAll()" disabled>
+♡ Save all to my wardrobe
+</button>
+
+<button class="secondary"
+onclick="clearAll()">
+Clear selected photos
+</button>
+
+<p id="message" role="status"></p>
+
+<button id="viewButton"
+onclick="location.href='Wardrobe.html'"
+hidden>
+View my wardrobe
+</button>
+
+</div>
+
+<p class="privacy">
+♡ Your photos stay on your device.
+Nothing is uploaded automatically.
+</p>
+
+</main>
+
+<script>
+
+const categories = [
+  "Tops",
+  "Trousers",
+  "Jeans",
+  "Skirts",
+  "Dresses",
+  "Jackets & Coats",
+  "Shoes",
+  "Bags",
+  "Accessories"
+];
+
+let pending = [];
+let db = null;
+let saving = false;
+let nextId = 1;
+
+const photos = document.getElementById("photos");
+
+function message(text) {
+  document.getElementById("message")
+    .textContent = text;
+}
+
+const bulkCategory =
+  document.getElementById("bulkCategory");
+
+categories.forEach(category => {
+  const option = document.createElement("option");
+  option.value = category;
+  option.textContent = category;
+  bulkCategory.append(option);
+});
+
+const request =
+  indexedDB.open("AbbisStyleStudio", 1);
+
+request.onupgradeneeded = event => {
+  const database = event.target.result;
+
+  if (!database.objectStoreNames.contains("clothes")) {
+    database.createObjectStore("clothes", {
+      keyPath: "id",
+      autoIncrement: true
+    });
+  }
+};
+
+request.onsuccess = event => {
+  db = event.target.result;
+  updateCount();
+};
+
+request.onerror = () => {
+  message("Could not open your wardrobe database.");
+};
+
+photos.addEventListener("change", () => {
+
+  if (saving) return;
+
+  const files = Array.from(photos.files);
+
+  let added = 0;
+  let skipped = 0;
+
+  files.forEach(file => {
+
+    if (!file.type.startsWith("image/")) {
+      skipped++;
+      return;
+    }
+
+    pending.push({
+      id: nextId++,
+      photo: file,
+      url: URL.createObjectURL(file),
+      name: "",
+      colour: "",
+      category: ""
+    });
+
+    added++;
+  });
+
+  photos.value = "";
+
+  document.getElementById("viewButton")
+    .hidden = true;
+
+  render();
+
+  message(
+    added + " photo(s) added for review." +
+    (skipped ? " " + skipped + " unsupported file(s) skipped." : "")
+  );
+});
+
+function updateCount() {
+
+  document.getElementById("review").hidden =
+    pending.length === 0;
+
+  document.getElementById("count").textContent =
+    pending.length + " clothing pieces ready to review";
+
+  document.getElementById("saveButton").disabled =
+    !db || !pending.length || saving;
+}
+
+function render() {
+
+  const area = document.getElementById("items");
+
+  area.replaceChildren();
+
+  pending.forEach((item, index) => {
+
+    const card = document.createElement("div");
+    card.className = "item";
+
+    const img = document.createElement("img");
+    img.src = item.url;
+    img.alt = "Clothing photo " + (index + 1);
+    img.loading = "lazy";
+
+    const details = document.createElement("div");
+
+    const heading = document.createElement("strong");
+    heading.textContent = "Piece " + (index + 1);
+
+    const nameLabel = document.createElement("label");
+    nameLabel.textContent = "Clothing name";
+    nameLabel.htmlFor = "name-" + item.id;
+
+    const name = document.createElement("input");
+    name.id = "name-" + item.id;
+    name.placeholder = "e.g. Cream jumper";
+    name.value = item.name;
+
+    name.oninput = () => {
+      item.name = name.value;
+    };
+
+    const colourLabel = document.createElement("label");
+    colourLabel.textContent = "Colour";
+    colourLabel.htmlFor = "colour-" + item.id;
+
+    const colour = document.createElement("input");
+    colour.id = "colour-" + item.id;
+    colour.placeholder = "e.g. Cream";
+    colour.value = item.colour;
+
+    colour.oninput = () => {
+      item.colour = colour.value;
+    };
+
+    const categoryLabel =
+      document.createElement("label");
+
+    categoryLabel.textContent = "Category";
+    categoryLabel.htmlFor = "category-" + item.id;
+
+    const category = document.createElement("select");
+    category.id = "category-" + item.id;
+
+    const placeholder =
+      document.createElement("option");
+
+    placeholder.value = "";
+    placeholder.textContent = "Choose category";
+
+    category.append(placeholder);
+
+    categories.forEach(value => {
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = value;
+      category.append(option);
+    });
+
+    category.value = item.category;
+
+    category.onchange = () => {
+      item.category = category.value;
+    };
+
+    const remove = document.createElement("button");
+
+    remove.className = "secondary";
+    remove.textContent = "Remove photo";
+
+    remove.onclick = () => {
+      if (saving) return;
+
+      URL.revokeObjectURL(item.url);
+
+      pending = pending.filter(
+        piece => piece.id !== item.id
+      );
+
+      render();
+    };
+
+    details.append(
+      heading,
+      document.createElement("br"),
+      nameLabel,
+      name,
+      colourLabel,
+      colour,
+      categoryLabel,
+      category,
+      remove
+    );
+
+    card.append(img, details);
+    area.append(card);
+  });
+
+  updateCount();
+}
+
+function applyCategory() {
+
+  if (saving) return;
+
+  const value = bulkCategory.value;
+
+  if (!value) {
+    message("Choose a category first.");
+    return;
+  }
+
+  pending.forEach(item => {
+    item.category = value;
+  });
+
+  render();
+
+  message("Category applied to all selected pieces.");
+}
+
+function applyColour() {
+
+  if (saving) return;
+
+  const value =
+    document.getElementById("bulkColour").value.trim();
+
+  if (!value) {
+    message("Enter a colour first.");
+    return;
+  }
+
+  pending.forEach(item => {
+    item.colour = value;
+  });
+
+  render();
+
+  message("Colour applied to all selected pieces.");
+}
+
+function clearAll() {
+
+  if (saving || !pending.length) return;
+
+  if (!confirm("Clear all unsaved photos?")) return;
+
+  pending.forEach(item => {
+    URL.revokeObjectURL(item.url);
+  });
+
+  pending = [];
+
+  render();
+
+  message("Selected photos cleared.");
+}
+
+function saveAll() {
+
+  if (!db || saving || !pending.length) return;
+
+  const missing = pending.findIndex(item =>
+    !item.name.trim() ||
+    !item.colour.trim() ||
+    !item.category
+  );
+
+  if (missing !== -1) {
+
+    message(
+      "Please complete the name, colour and category " +
+      "for piece " + (missing + 1) + "."
+    );
+
+    const field = document.getElementById(
+      "name-" + pending[missing].id
+    );
+
+    field.scrollIntoView({
+      behavior: "smooth",
+      block: "center"
+    });
+
+    return;
+  }
+
+  saving = true;
+
+  const controls = Array.from(
+    document.querySelectorAll("input, select, button")
+  );
+
+  const previousStates =
+    controls.map(control => control.disabled);
+
+  controls.forEach(control => {
+    control.disabled = true;
+  });
+
+  message("Saving your clothing photos...");
+
+  function unlock() {
+
+    saving = false;
+
+    controls.forEach((control, index) => {
+      control.disabled = previousStates[index];
+    });
+
+    updateCount();
+  }
+
+  let transaction;
+
+  try {
+
+    transaction = db.transaction(
+      "clothes", "readwrite"
+    );
+
+    const store =
+      transaction.objectStore("clothes");
+
+    transaction.oncomplete = () => {
+
+      const total = pending.length;
+
+      pending.forEach(item => {
+        URL.revokeObjectURL(item.url);
+      });
+
+      pending = [];
+
+      unlock();
+      render();
+
+      message(
+        "♡ " + total +
+        " clothing pieces successfully added to your wardrobe!"
+      );
+
+      document.getElementById("viewButton")
+        .hidden = false;
+    };
+
+    transaction.onabort = () => {
+
+      unlock();
+
+      message(
+        "Your photos could not be saved. " +
+        "No items from this batch were added. " +
+        "Try a smaller batch or check device storage."
+      );
+    };
+
+    pending.forEach(item => {
+
+      store.add({
+        name: item.name.trim(),
+        colour: item.colour.trim(),
+        category: item.category,
+        photo: item.photo,
+        created: Date.now()
+      });
+
+    });
+
+  } catch (error) {
+
+    if (transaction) {
+      try {
+        transaction.abort();
+      } catch (ignored) {}
+    }
+
+    unlock();
+
+    message(
+      "Unable to save your photos. Please try again."
+    );
+  }
+}
+
+</script>
+</body>
+</html>
