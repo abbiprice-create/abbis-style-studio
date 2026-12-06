@@ -1,0 +1,918 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backup & Restore | Abbi's Style Studio</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 20px;
+  background: #f6f2eb;
+  color: #51483e;
+  font-family: Arial, sans-serif;
+}
+
+main {
+  max-width: 700px;
+  margin: auto;
+}
+
+h1, h2 {
+  font-family: Georgia, serif;
+  font-weight: normal;
+}
+
+h1 {
+  text-align: center;
+  font-size: 30px;
+}
+
+.subtitle {
+  text-align: center;
+  color: #89847c;
+  margin-bottom: 25px;
+}
+
+a {
+  color: #827363;
+  text-decoration: none;
+}
+
+.panel {
+  background: #fffdf9;
+  padding: 20px;
+  border-radius: 18px;
+  margin-bottom: 20px;
+}
+
+button, input {
+  width: 100%;
+  padding: 14px;
+  border-radius: 10px;
+  font-size: 16px;
+  margin: 6px 0;
+}
+
+button {
+  border: none;
+  background: #827363;
+  color: white;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.5;
+}
+
+.secondary {
+  background: #eee6db;
+  color: #51483e;
+}
+
+.muted {
+  color: #89847c;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.summary {
+  background: #eee6db;
+  padding: 15px;
+  border-radius: 12px;
+  line-height: 1.8;
+  margin: 15px 0;
+}
+
+.warning {
+  background: #f5e7df;
+  padding: 14px;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 12px 0;
+}
+
+#message {
+  line-height: 1.6;
+  font-size: 14px;
+}
+
+.privacy {
+  text-align: center;
+  font-size: 12px;
+  color: #89847c;
+  line-height: 1.6;
+}
+
+[hidden] {
+  display: none !important;
+}
+</style>
+</head>
+
+<body>
+<main>
+
+<a href="index.html">← Back to home</a>
+
+<h1>Backup &amp; Restore</h1>
+
+<p class="subtitle">
+Keep your beautiful wardrobe safe ♡
+</p>
+
+<div class="panel">
+
+<h2>My studio collection</h2>
+
+<div class="summary" id="currentSummary">
+Loading your collection...
+</div>
+
+<p class="muted" id="lastBackup"></p>
+
+</div>
+
+<div class="panel">
+
+<h2>♡ Back up my studio</h2>
+
+<p>
+Save your entire collection in one backup file.
+</p>
+
+<p class="muted">
+✓ Clothing photos<br>
+✓ Wardrobe descriptions<br>
+✓ Favourite outfits<br>
+✓ Outfit planner
+</p>
+
+<button id="backupButton"
+onclick="createBackup()" disabled>
+Create my backup
+</button>
+
+<div id="backupActions" hidden>
+
+<button onclick="saveBackup()">
+Save backup file
+</button>
+
+<button class="secondary"
+onclick="shareBackup()">
+Share / Save to Files
+</button>
+
+</div>
+
+<p class="muted">
+Keep your backup in Files or iCloud Drive.
+Create a new backup whenever you make
+important changes to your wardrobe.
+</p>
+
+</div>
+
+<div class="panel">
+
+<h2>Restore my studio</h2>
+
+<p>
+Recover your collection from a previously
+saved Abbi's Style Studio backup.
+</p>
+
+<input id="restoreFile"
+type="file"
+accept=".json,application/json">
+
+<div id="restorePreview" hidden>
+
+<div class="summary" id="previewSummary"></div>
+
+<div class="warning">
+Restoring replaces your current wardrobe,
+favourite outfits and planner.
+
+Create and save a safety backup of your
+current collection before continuing.
+</div>
+
+<button class="secondary"
+onclick="createBackup()">
+Prepare safety backup
+</button>
+
+<button class="secondary"
+onclick="saveBackup()">
+Save safety backup file
+</button>
+
+<label class="muted">
+<input id="safetyConfirmed"
+type="checkbox"
+style="width:auto">
+I have saved my safety backup.
+</label>
+
+<button id="restoreButton"
+onclick="restoreStudio()">
+Restore my studio
+</button>
+
+</div>
+
+</div>
+
+<div class="panel">
+
+<p id="message" role="status">
+Your collection is stored on this device.
+</p>
+
+<button class="secondary"
+onclick="location.href='Wardrobe.html'">
+View my wardrobe
+</button>
+
+</div>
+
+<p class="privacy">
+♡ Your backup contains your personal clothing photos.
+Keep it somewhere safe.<br>
+Nothing is uploaded automatically.
+</p>
+
+</main>
+
+<script>
+
+const DB_NAME = "AbbisStyleStudio";
+const OUTFITS_KEY = "AbbisSavedOutfits";
+const PLANNER_KEY = "AbbisOutfitPlanner";
+
+let db = null;
+let backupFile = null;
+let restoreData = null;
+let busy = false;
+
+function message(text) {
+  document.getElementById("message")
+    .textContent = text;
+}
+
+function readLocal(key, fallback) {
+  const value = localStorage.getItem(key);
+
+  return value === null
+    ? fallback
+    : JSON.parse(value);
+}
+
+const request = indexedDB.open(DB_NAME, 1);
+
+request.onupgradeneeded = event => {
+
+  const database = event.target.result;
+
+  if (!database.objectStoreNames.contains("clothes")) {
+    database.createObjectStore("clothes", {
+      keyPath: "id",
+      autoIncrement: true
+    });
+  }
+};
+
+request.onsuccess = event => {
+
+  db = event.target.result;
+
+  document.getElementById("backupButton")
+    .disabled = false;
+
+  refreshSummary();
+};
+
+request.onerror = () => {
+  message("Could not open your wardrobe database.");
+};
+
+function getClothes() {
+
+  return new Promise((resolve, reject) => {
+
+    const transaction =
+      db.transaction("clothes", "readonly");
+
+    const request =
+      transaction.objectStore("clothes").getAll();
+
+    request.onsuccess = () =>
+      resolve(request.result);
+
+    request.onerror = () =>
+      reject(request.error);
+  });
+}
+
+function summaryText(clothes, outfits, planner) {
+
+  return clothes.length + " clothing pieces\n" +
+    outfits.length + " favourite outfits\n" +
+    Object.keys(planner).length + " planned outfits";
+}
+
+async function refreshSummary() {
+
+  try {
+
+    const clothes = await getClothes();
+
+    const outfits =
+      readLocal(OUTFITS_KEY, []);
+
+    const planner =
+      readLocal(PLANNER_KEY, {});
+
+    const area =
+      document.getElementById("currentSummary");
+
+    area.style.whiteSpace = "pre-line";
+
+    area.textContent =
+      summaryText(clothes, outfits, planner);
+
+    const last =
+      localStorage.getItem("AbbisLastBackup");
+
+    document.getElementById("lastBackup")
+      .textContent = last
+      ? "Last backup prepared: " +
+        new Date(last).toLocaleString()
+      : "No backup prepared yet.";
+
+  } catch (error) {
+
+    message("Could not read your collection.");
+  }
+}
+
+function blobToDataURL(blob) {
+
+  return new Promise((resolve, reject) => {
+
+    const reader = new FileReader();
+
+    reader.onload = () =>
+      resolve(reader.result);
+
+    reader.onerror = () =>
+      reject(reader.error);
+
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function createBackup() {
+
+  if (!db || busy) return;
+
+  busy = true;
+  backupFile = null;
+
+  document.getElementById("backupActions")
+    .hidden = true;
+
+  document.getElementById("safetyConfirmed")
+    .checked = false;
+
+  document.getElementById("backupButton")
+    .disabled = true;
+
+  try {
+
+    const clothes = await getClothes();
+
+    const outfits =
+      readLocal(OUTFITS_KEY, []);
+
+    const planner =
+      readLocal(PLANNER_KEY, {});
+
+    const savedClothes = [];
+
+    for (let i = 0; i < clothes.length; i++) {
+
+      message(
+        "Preparing clothing photo " +
+        (i + 1) + " of " + clothes.length + "..."
+      );
+
+      const item = clothes[i];
+
+      const copy = {...item};
+
+      if (item.photo instanceof Blob) {
+
+        copy.photo =
+          await blobToDataURL(item.photo);
+
+        copy.photoName =
+          item.photo.name || "clothing-photo";
+
+      } else if (item.photo != null) {
+
+        throw new Error("Unsupported photo format");
+      }
+
+      savedClothes.push(copy);
+    }
+
+    const backup = {
+
+      app: "AbbisStyleStudio",
+      version: 1,
+      created: new Date().toISOString(),
+      clothes: savedClothes,
+      outfits: outfits,
+      planner: planner
+
+    };
+
+    const date = new Date()
+      .toISOString()
+      .replace(/[:.]/g, "-");
+
+    backupFile = new File(
+      [JSON.stringify(backup)],
+      "Abbis-Style-Studio-Backup-" +
+      date + ".json",
+      {type: "application/json"}
+    );
+
+    document.getElementById("backupActions")
+      .hidden = false;
+
+    try {
+      localStorage.setItem(
+        "AbbisLastBackup",
+        backup.created
+      );
+    } catch (ignored) {}
+
+    message(
+      "Your backup is ready ♡ " +
+      "Save it to Files or iCloud Drive. " +
+      "Preparing a backup does not save it automatically."
+    );
+
+    await refreshSummary();
+
+  } catch (error) {
+
+    message(
+      "Could not prepare your backup. " +
+      "Your existing collection has not been changed."
+    );
+
+  } finally {
+
+    busy = false;
+
+    document.getElementById("backupButton")
+      .disabled = false;
+  }
+}
+
+function saveBackup() {
+
+  if (busy) return;
+
+  if (!backupFile) {
+    message("Create your backup first.");
+    return;
+  }
+
+  const url = URL.createObjectURL(backupFile);
+
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = backupFile.name;
+
+  document.body.append(link);
+
+  link.click();
+  link.remove();
+
+  setTimeout(() => {
+    URL.revokeObjectURL(url);
+  }, 60000);
+
+  message(
+    "Backup download requested. " +
+    "Check your Files or Downloads folder."
+  );
+}
+
+async function shareBackup() {
+
+  if (!backupFile || busy) return;
+
+  try {
+
+    if (navigator.canShare &&
+        navigator.canShare({files: [backupFile]})) {
+
+      await navigator.share({
+        files: [backupFile],
+        title: "Abbi's Style Studio Backup"
+      });
+
+      message(
+        "Share sheet completed. " +
+        "Check that your backup file is saved."
+      );
+
+    } else {
+
+      saveBackup();
+    }
+
+  } catch (error) {
+
+    message(
+      "Sharing was cancelled or unavailable. " +
+      "You can use Save backup file instead."
+    );
+  }
+}
+
+function validateBackup(data) {
+
+  if (!data ||
+      data.app !== "AbbisStyleStudio" ||
+      data.version !== 1 ||
+      !Array.isArray(data.clothes) ||
+      !Array.isArray(data.outfits) ||
+      !data.planner ||
+      typeof data.planner !== "object" ||
+      Array.isArray(data.planner)) {
+
+    throw new Error("Invalid backup");
+  }
+
+  const ids = new Set();
+
+  data.clothes.forEach(item => {
+
+    if (!item ||
+        !Number.isSafeInteger(item.id) ||
+        item.id < 1 ||
+        ids.has(item.id) ||
+        typeof item.name !== "string" ||
+        typeof item.colour !== "string" ||
+        typeof item.category !== "string") {
+
+      throw new Error("Invalid clothing record");
+    }
+
+    ids.add(item.id);
+
+    if (item.photo != null &&
+        (typeof item.photo !== "string" ||
+         !/^data:image\/[^;]+;base64,/i.test(item.photo))) {
+
+      throw new Error("Invalid clothing photo");
+    }
+  });
+
+  const outfitIds = new Set();
+
+  data.outfits.forEach(outfit => {
+
+    if (!outfit ||
+        typeof outfit.id !== "string" ||
+        outfitIds.has(outfit.id) ||
+        typeof outfit.name !== "string" ||
+        !Array.isArray(outfit.items)) {
+
+      throw new Error("Invalid outfit record");
+    }
+
+    outfitIds.add(outfit.id);
+  });
+
+  Object.entries(data.planner)
+    .forEach(([date, id]) => {
+
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+          typeof id !== "string") {
+
+        throw new Error("Invalid planner entry");
+      }
+    });
+
+  return data;
+}
+
+document.getElementById("restoreFile")
+.addEventListener("change", async event => {
+
+  if (busy) return;
+
+  restoreData = null;
+
+  document.getElementById("restorePreview")
+    .hidden = true;
+
+  document.getElementById("safetyConfirmed")
+    .checked = false;
+
+  const file = event.target.files[0];
+
+  if (!file) return;
+
+  busy = true;
+
+  event.target.disabled = true;
+
+  try {
+
+    message("Checking your backup file...");
+
+    const data =
+      JSON.parse(await file.text());
+
+    restoreData = validateBackup(data);
+
+    const area =
+      document.getElementById("previewSummary");
+
+    area.style.whiteSpace = "pre-line";
+
+    area.textContent =
+      "Backup ready to restore\n\n" +
+      summaryText(
+        data.clothes,
+        data.outfits,
+        data.planner
+      );
+
+    document.getElementById("restorePreview")
+      .hidden = false;
+
+    message(
+      "Backup structure checked. " +
+      "Your existing collection has not been changed."
+    );
+
+  } catch (error) {
+
+    restoreData = null;
+
+    message(
+      "This is not a valid Abbi's Style Studio " +
+      "backup file. Nothing has been changed."
+    );
+
+  } finally {
+
+    busy = false;
+    event.target.disabled = false;
+  }
+});
+
+function dataURLToFile(dataURL, name) {
+
+  const comma = dataURL.indexOf(",");
+
+  const header = dataURL.slice(0, comma);
+
+  const type = header.slice(5).split(";")[0];
+
+  const binary =
+    atob(dataURL.slice(comma + 1));
+
+  const bytes =
+    new Uint8Array(binary.length);
+
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+
+  return new File(
+    [bytes],
+    name || "clothing-photo",
+    {type: type}
+  );
+}
+
+function replaceClothes(items) {
+
+  return new Promise((resolve, reject) => {
+
+    const transaction =
+      db.transaction("clothes", "readwrite");
+
+    const store =
+      transaction.objectStore("clothes");
+
+    transaction.oncomplete = resolve;
+
+    transaction.onabort = () =>
+      reject(transaction.error ||
+        new Error("Restore cancelled"));
+
+    try {
+
+      store.clear();
+
+      items.forEach(item => {
+        store.add(item);
+      });
+
+    } catch (error) {
+
+      try {
+        transaction.abort();
+      } catch (ignored) {}
+
+      reject(error);
+    }
+  });
+}
+
+function restoreLocal(key, value) {
+
+  if (value === null) {
+    localStorage.removeItem(key);
+  } else {
+    localStorage.setItem(key, value);
+  }
+}
+
+async function restoreStudio() {
+
+  if (!db || busy || !restoreData) return;
+
+  if (!document.getElementById(
+      "safetyConfirmed").checked) {
+
+    message(
+      "Save your current collection as a safety " +
+      "backup and tick the confirmation first."
+    );
+
+    return;
+  }
+
+  const confirmed = confirm(
+    "Restore this backup?\n\n" +
+    "Your current wardrobe, favourites and " +
+    "planner will be replaced."
+  );
+
+  if (!confirmed) return;
+
+  busy = true;
+
+  const controls = Array.from(
+    document.querySelectorAll("button, input")
+  );
+
+  const previousStates = controls.map(
+    control => control.disabled
+  );
+
+  controls.forEach(control => {
+    control.disabled = true;
+  });
+
+  let oldOutfits = null;
+  let oldPlanner = null;
+  let localChanged = false;
+  let rollbackFailed = false;
+
+  try {
+
+    message("Preparing your restored collection...");
+
+    const items = [];
+
+    for (const item of restoreData.clothes) {
+
+      const copy = {...item};
+
+      if (typeof item.photo === "string") {
+
+        copy.photo = dataURLToFile(
+          item.photo,
+          item.photoName
+        );
+      }
+
+      delete copy.photoName;
+
+      items.push(copy);
+    }
+
+    oldOutfits =
+      localStorage.getItem(OUTFITS_KEY);
+
+    oldPlanner =
+      localStorage.getItem(PLANNER_KEY);
+
+    const newOutfits =
+      JSON.stringify(restoreData.outfits);
+
+    const newPlanner =
+      JSON.stringify(restoreData.planner);
+
+    localChanged = true;
+
+    localStorage.setItem(
+      OUTFITS_KEY, newOutfits
+    );
+
+    localStorage.setItem(
+      PLANNER_KEY, newPlanner
+    );
+
+    message("Restoring your wardrobe photos...");
+
+    await replaceClothes(items);
+
+    localChanged = false;
+
+    restoreData = null;
+
+    document.getElementById("restorePreview")
+      .hidden = true;
+
+    document.getElementById("restoreFile")
+      .value = "";
+
+    document.getElementById("safetyConfirmed")
+      .checked = false;
+
+    backupFile = null;
+
+    document.getElementById("backupActions")
+      .hidden = true;
+
+    message(
+      "♡ Your studio has been successfully restored!"
+    );
+
+    await refreshSummary();
+
+  } catch (error) {
+
+    if (localChanged) {
+
+      try {
+
+        restoreLocal(
+          OUTFITS_KEY, oldOutfits
+        );
+
+        restoreLocal(
+          PLANNER_KEY, oldPlanner
+        );
+
+      } catch (ignored) {
+
+        rollbackFailed = true;
+      }
+    }
+
+    message(
+      rollbackFailed
+      ? "Restore failed and some settings may have " +
+        "changed. Keep your safety backup and do not " +
+        "delete any backup files."
+      : "Restore failed. Your previous wardrobe " +
+        "has been retained. Keep your safety backup."
+    );
+
+  } finally {
+
+    busy = false;
+
+    controls.forEach((control, index) => {
+      control.disabled = previousStates[index];
+    });
+  }
+}
+
+</script>
+</body>
+</html>
